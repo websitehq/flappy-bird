@@ -187,7 +187,7 @@
       <p class="tagline">Tap to keep the bird flying. Thread it through the pipes — one hit and it's over.</p>
       <div class="how"><span>👆 Tap / Click</span><span>␣ Spacebar</span><span>⬆ Arrow Up</span></div>
       <button class="big-btn" id="startBtn">▶ &nbsp;Play</button>
-      <p class="mini">Speed picks up as you score. How far can you get?</p>
+      <p class="mini">🔊 Sound on — music and effects play while you fly. Speed picks up as you score.</p>
     </section>
 
     <!-- GAME OVER -->
@@ -273,6 +273,31 @@
   function sFlap(){ beep(520, 0.12, 'sine', 0.10, 880); }
   function sScore(){ beep(880, 0.09, 'sine', 0.12); setTimeout(function(){ beep(1320, 0.14, 'sine', 0.12); }, 70); }
   function sHit(){ beep(220, 0.25, 'sawtooth', 0.14, 60); }
+  function sClick(){ beep(660, 0.07, 'square', 0.07, 990); }
+  function sCountTick(){ beep(1180, 0.05, 'square', 0.06); }
+
+  // Background music — cheerful chiptune loop, synthesized live (no files)
+  var musicTimer = null, musicStep = 0, musicPlaying = false;
+  var MELODY = [523,659,784,659, 880,784,659,587, 523,659,784,1047, 880,784,659,587];
+  var BASSLINE = [131, 98, 110, 87, 131, 98, 110, 98];
+  function musicTick(){
+    if(!musicPlaying || !soundOn || !audioCtx) return;
+    var n = MELODY[musicStep % MELODY.length];
+    beep(n, 0.17, 'triangle', 0.05);
+    if(musicStep % 4 === 2) beep(n * 2, 0.08, 'sine', 0.02); // sparkle harmony
+    if(musicStep % 2 === 0) beep(BASSLINE[(musicStep / 2) % BASSLINE.length], 0.3, 'sine', 0.055);
+    musicStep++;
+  }
+  function startMusic(){
+    ensureAudio();
+    if(musicTimer) return;
+    musicPlaying = true; musicStep = 0;
+    musicTimer = setInterval(musicTick, 185);
+  }
+  function stopMusic(){
+    musicPlaying = false;
+    if(musicTimer){ clearInterval(musicTimer); musicTimer = null; }
+  }
   function sLoser(){
     // sad trombone "wah wah wah wahhh" — the classic loser sound
     if(!soundOn || !audioCtx) return;
@@ -312,7 +337,7 @@
   }
 
   function startGame(){
-    ensureAudio(); sSwoosh();
+    ensureAudio(); sSwoosh(); startMusic();
     reset();
     state = STATE.PLAYING;
     startScreen.classList.add('hidden');
@@ -342,7 +367,7 @@
   function gameOver(){
     if(state === STATE.OVER) return;
     state = STATE.OVER; deadAt = Date.now();
-    shake = 14; flash = 1; sHit(); sLoser();
+    shake = 14; flash = 1; stopMusic(); sHit(); sLoser();
     spawnParticles(bottle.x, bottle.y, 26, '#facc15');
     spawnParticles(bottle.x, bottle.y, 14, '#ffffff');
     var isNew = score > best;
@@ -588,11 +613,11 @@
 
   function pause(){
     if(state !== STATE.PLAYING) return;
-    state = STATE.PAUSED; pauseScreen.classList.remove('hidden'); pauseBtn.textContent='▶';
+    state = STATE.PAUSED; stopMusic(); pauseScreen.classList.remove('hidden'); pauseBtn.textContent='▶';
   }
   function resume(){
     if(state !== STATE.PAUSED) return;
-    state = STATE.PLAYING; pauseScreen.classList.add('hidden'); pauseBtn.textContent='⏸'; last = performance.now();
+    state = STATE.PLAYING; pauseScreen.classList.add('hidden'); pauseBtn.textContent='⏸'; last = performance.now(); startMusic();
   }
 
   document.getElementById('startBtn').addEventListener('click', function(e){ e.stopPropagation(); startGame(); });
@@ -600,7 +625,16 @@
   document.getElementById('resumeBtn').addEventListener('click', function(e){ e.stopPropagation(); resume(); });
   document.getElementById('restartBtn2').addEventListener('click', function(e){ e.stopPropagation(); pauseBtn.textContent='⏸'; startGame(); });
   pauseBtn.addEventListener('click', function(e){ e.stopPropagation(); ensureAudio(); if(state===STATE.PLAYING) pause(); else if(state===STATE.PAUSED) resume(); });
-  soundBtn.addEventListener('click', function(e){ e.stopPropagation(); soundOn=!soundOn; soundBtn.textContent = soundOn ? '🔊' : '🔇'; if(soundOn){ ensureAudio(); sScore(); } });
+  soundBtn.addEventListener('click', function(e){ e.stopPropagation(); soundOn=!soundOn; soundBtn.textContent = soundOn ? '🔊' : '🔇'; if(soundOn){ ensureAudio(); sScore(); if(state===STATE.PLAYING) startMusic(); } else { stopMusic(); } });
+
+  // Unlock audio on the very first touch/click anywhere (mobile browsers require a gesture)
+  document.addEventListener('pointerdown', ensureAudio);
+  document.addEventListener('touchstart', ensureAudio, { passive:true });
+  // Every button gets a click blip
+  var allBtns = document.querySelectorAll('button');
+  for(var bi=0; bi<allBtns.length; bi++){
+    allBtns[bi].addEventListener('click', function(){ ensureAudio(); sClick(); });
+  }
   document.addEventListener('visibilitychange', function(){ if(document.hidden && state===STATE.PLAYING) pause(); });
 
   window.addEventListener('resize', resize);
