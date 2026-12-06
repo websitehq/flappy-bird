@@ -317,6 +317,23 @@
   var STATE = { READY:0, PLAYING:1, OVER:2, PAUSED:3 };
   var state = STATE.READY;
   var score = 0, best = 0;
+  // Persistent best score — saved on the device, survives closing the game.
+  // (Applied to the published file only; the artifact builder won't add storage.)
+  var BEST_KEY = 'flappy-bird-best';
+  try {
+    var savedBest = window.localStorage && localStorage.getItem(BEST_KEY);
+    if (savedBest !== null) best = parseInt(savedBest, 10) || 0;
+  } catch (e) {}
+  // One-time restore: opening the game with ?setbest=24 in the link saves 24
+  // as the best on THAT phone only — nobody else's score changes.
+  try {
+    var qp = new URLSearchParams(window.location.search).get('setbest');
+    var pb = qp !== null ? parseInt(qp, 10) : NaN;
+    if (!isNaN(pb) && pb > best) {
+      best = pb;
+      if (window.localStorage) localStorage.setItem(BEST_KEY, String(best));
+    }
+  } catch (e) {}
   var frame = 0, shake = 0, flash = 0;
   var groundY = H - GROUND_H;
   var groundX = 0;
@@ -371,7 +388,10 @@
     spawnParticles(bottle.x, bottle.y, 26, '#facc15');
     spawnParticles(bottle.x, bottle.y, 14, '#ffffff');
     var isNew = score > best;
-    if(isNew) best = score;
+    if(isNew){
+      best = score;
+      try { if (window.localStorage) localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+    }
     bestVal.textContent = best;
     finalScore.textContent = score;
     finalBest.textContent = best;
